@@ -91,7 +91,7 @@ document.getElementById('myNameInput').value = whitePlayerName;
 function showToast(msg) {
   const t = document.getElementById('lobbyToast');
   t.innerText = msg; t.style.display = 'block';
-  setTimeout(() => t.style.display = 'none', 3500);
+  setTimeout(() => t.style.display = 'none', 3200);
 }
 
 function createKingNameSprite(playerName, isWhite) {
@@ -190,18 +190,18 @@ function createEnvMap() {
   return tex;
 }
 
-// --- 3D SCENE & SMART PORTRAIT AUTO-FIT CAMERA ---
+// --- 3D SCENE & SMART PORTRAIT AUTO-FIT CAMERA (100% Full Board Width Visible!) ---
 const scene = new THREE.Scene();
 const envMap = createEnvMap();
 scene.environment = envMap;
 scene.background = new THREE.Color(0x1e1814);
-scene.fog = new THREE.Fog(0x1e1814, 26, 55);
+scene.fog = new THREE.Fog(0x1e1814, 28, 60);
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 100);
 const cameraPresets = [
-  { pos: [0, 9.5, 8.8], target: [0, 0.1, 0.1] },
-  { pos: [0, 13.5, 3.6], target: [0, 0, 0] },
-  { pos: [0, 6.8, 10.4], target: [0, 0.3, 0] }
+  { pos: [0, 11.2, 10.2], target: [0, 0.0, 0.2] },  // 1. Full-Board Portrait Fit View (Shows all 8 files a-h clearly!)
+  { pos: [0, 15.2, 4.0], target: [0, 0, 0] },       // 2. High Tactical Overhead View
+  { pos: [0, 8.2, 11.8], target: [0, 0.2, 0] }      // 3. Cinematic Castle Hall View
 ];
 let currentCamPreset = 0;
 
@@ -217,11 +217,11 @@ const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.enablePan = false;
 controls.maxPolarAngle = Math.PI / 2 - 0.08;
 controls.minDistance = 6.5;
-controls.maxDistance = 17.5;
+controls.maxDistance = 18.5;
 
 function getPortraitMultiplier() {
   const aspect = window.innerWidth / window.innerHeight;
-  return aspect < 0.85 ? Math.min(1.55, 0.88 / aspect) : 1.0;
+  return aspect < 0.85 ? Math.min(1.68, 0.96 / aspect) : 1.0;
 }
 function applyCameraPreset(idx) {
   const side = (mySide === 'b') ? -1 : 1;
@@ -251,11 +251,11 @@ const castleFloor = new THREE.Mesh(new THREE.PlaneGeometry(55, 55), new THREE.Me
 castleFloor.rotation.x = -Math.PI / 2; castleFloor.position.y = -1.1; castleFloor.receiveShadow = true; scene.add(castleFloor);
 
 const wallMat = new THREE.MeshStandardMaterial({ map: createBrickTex('#5c4d3c', 10, 5, 4, 2), roughness: 0.85 });
-[[0,6.9,-21,46,16,1],[0,6.9,21,46,16,1],[-22,6.9,0,1,16,42],[22,6.9,0,1,16,42]].forEach(([x,y,z,w,h,d]) => {
+[[0,6.9,-22,46,16,1],[0,6.9,22,46,16,1],[-23,6.9,0,1,16,44],[23,6.9,0,1,16,44]].forEach(([x,y,z,w,h,d]) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), wallMat); m.position.set(x,y,z); scene.add(m);
 });
 const pillarMat = new THREE.MeshStandardMaterial({ color: 0xb89f82, roughness: 0.75 });
-[[-9.5,-18.5],[9.5,-18.5],[-19,-9.5],[19,-9.5],[-9.5,18.5],[9.5,18.5],[-19,9.5],[19,9.5]].forEach(([px,pz]) => {
+[[-10,-19.5],[10,-19.5],[-20,-10],[20,-10],[-10,19.5],[10,19.5],[-20,10],[20,10]].forEach(([px,pz]) => {
   const s = new THREE.Mesh(new THREE.CylinderGeometry(0.92,1.05,14,14), pillarMat);
   s.position.set(px, 6.0, pz); scene.add(s);
 });
@@ -294,7 +294,7 @@ function addGoldRing(group, radius, y, thickness = 0.025) {
   ring.rotation.x = Math.PI / 2; ring.position.y = y; group.add(ring);
 }
 
-function createClassicWizardStatue(type, color) {
+function createClassicWizardStatue(type, color, r, c) {
   const mainMat = color === 'w' ? whiteArmorMat : blackArmorMat;
   const g = new THREE.Group();
   addGoldRing(g, 0.38, 0.03, 0.028); addGoldRing(g, 0.32, 0.13, 0.02);
@@ -344,16 +344,24 @@ function createClassicWizardStatue(type, color) {
   }
 
   if(color === 'w') g.rotation.y = Math.PI;
-  g.traverse(o => { if(o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  g.userData.mainMat = mainMat;
+  // Store r & c on every child mesh so tapping the 3D piece directly also selects the square!
+  g.traverse(o => {
+    if(o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      o.userData = { r, c };
+    }
+  });
+  g.userData = { mainMat, r, c };
   return g;
 }
 
-// --- CHESS ENGINE, STRICT TURN LOCK, AI DIFFICULTY & HINT ---
+// --- CHESS ENGINE, 100% BOARD SYNC (ZERO GHOST PIECE BUG!) ---
 const chess = new Chess();
 const savedFEN = localStorage.getItem('tyb_saved_fen');
 if(savedFEN) chess.load(savedFEN);
 
+const pieceGroup = new THREE.Group();
+scene.add(pieceGroup);
 const pieceMeshes = {};
 let selectedSquare = null, validMoves = [], vsAI = true, isAnimating = false, turnLocked = false, debrisList = [], hintMesh = null;
 
@@ -366,17 +374,21 @@ function clearHintVisual() { if(hintMesh) { scene.remove(hintMesh); hintMesh = n
 
 function syncBoard() {
   clearHintVisual();
-  Object.values(pieceMeshes).forEach(m => scene.remove(m));
+  while(pieceGroup.children.length > 0) {
+    pieceGroup.remove(pieceGroup.children[0]);
+  }
   for(let k in pieceMeshes) delete pieceMeshes[k];
+
   const board = chess.board();
   for(let r=0; r<8; r++) {
     for(let c=0; c<8; c++) {
       const p = board[r][c];
       if(p) {
         const sq = rcToSquare(r, c);
-        const mesh = createClassicWizardStatue(p.type, p.color);
+        const mesh = createClassicWizardStatue(p.type, p.color, r, c);
         mesh.position.set(c - 3.5, 0.09, r - 3.5);
-        scene.add(mesh); pieceMeshes[sq] = mesh;
+        pieceGroup.add(mesh);
+        pieceMeshes[sq] = mesh;
       }
     }
   }
@@ -497,40 +509,48 @@ function executeMove(fromSq, toSq, isRemote = false) {
   saveGameProgress();
   clearHighlights(); selectedSquare = null; validMoves = [];
 
-  const movingMesh = pieceMeshes[fromSq], targetMesh = pieceMeshes[toSq];
+  const movingMesh = pieceMeshes[fromSq];
+  // Handle normal capture AND En-Passant pawn capture!
+  let capturedSq = toSq;
+  if(moveObj.flags && moveObj.flags.includes('e')) {
+    capturedSq = toSq[0] + fromSq[1];
+  }
+  const targetMesh = pieceMeshes[capturedSq];
+
   const { r: tr, c: tc } = squareToRC(toSq);
-  const startX = movingMesh.position.x, startZ = movingMesh.position.z;
+  const startX = movingMesh ? movingMesh.position.x : 0;
+  const startZ = movingMesh ? movingMesh.position.z : 0;
   const targetX = tc - 3.5, targetZ = tr - 3.5;
 
   const isCapture = !!targetMesh;
   playSFX('slide');
-  let step = 0, totalSteps = isCapture ? 26 : 18;
+  let step = 0, totalSteps = isCapture ? 24 : 16;
 
   function animateSlide() {
     step++;
     const t = step / totalSteps;
     const ease = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
-    movingMesh.position.x = startX + (targetX - startX) * ease;
-    movingMesh.position.z = startZ + (targetZ - startZ) * ease;
+    if(movingMesh) {
+      movingMesh.position.x = startX + (targetX - startX) * ease;
+      movingMesh.position.z = startZ + (targetZ - startZ) * ease;
+    }
 
-    if(isCapture && step === totalSteps - 3) {
+    if(isCapture && step === totalSteps - 3 && targetMesh) {
       playSFX('shatter');
-      shatterPiece(targetX, targetZ, targetMesh.userData.mainMat);
-      scene.remove(targetMesh);
+      shatterPiece(targetMesh.position.x, targetMesh.position.z, targetMesh.userData.mainMat);
+      pieceGroup.remove(targetMesh);
     }
 
     if(step < totalSteps) {
       requestAnimationFrame(animateSlide);
     } else {
-      movingMesh.position.set(targetX, 0.09, targetZ);
-      delete pieceMeshes[fromSq]; pieceMeshes[toSq] = movingMesh;
-      if(moveObj.promotion) syncBoard();
-      updateTurnUI();
+      // ALWAYS SYNC 100% WITH CHESS.JS BOARD AFTER EVERY MOVE (Eliminates ghost/missing pawn bug forever!)
+      syncBoard();
       isAnimating = false;
 
       if(vsAI && chess.turn() === 'b' && !chess.game_over()) {
         turnLocked = true;
-        setTimeout(makeAIMove, 450);
+        setTimeout(makeAIMove, 420);
       } else if(!isOnlineMatch) {
         turnLocked = false;
       }
@@ -560,6 +580,7 @@ function updateTurnUI() {
   }
 }
 
+// TOUCH & CLICK RAYCASTER (Detects tap on BOTH 3D Pieces AND Floor Tiles!)
 const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
 window.addEventListener('pointerdown', (e) => {
   if(e.target.tagName !== 'CANVAS' || isAnimating || turnLocked) return;
@@ -571,9 +592,16 @@ window.addEventListener('pointerdown', (e) => {
   pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
-  const hits = raycaster.intersectObjects(tileGroup.children);
+  // Check both 3D statues AND board tiles so tapping top of a pawn works instantly!
+  const hits = raycaster.intersectObjects([...pieceGroup.children, ...tileGroup.children], true);
   if(hits.length > 0) {
-    const { r, c } = hits[0].object.userData;
+    let hitObj = hits[0].object;
+    while(hitObj && hitObj.userData.r === undefined && hitObj.parent) {
+      hitObj = hitObj.parent;
+    }
+    if(!hitObj || hitObj.userData.r === undefined) return;
+
+    const { r, c } = hitObj.userData;
     const sq = rcToSquare(r, c);
     const move = validMoves.find(m => m.to === sq);
     if(selectedSquare && move) {
@@ -593,7 +621,7 @@ window.addEventListener('pointerdown', (e) => {
   }
 });
 
-// --- PUBG STYLE ROOM INVITE (WITH 1-CLICK AUTO-JOIN LINK) & LIVE VOICE CHAT ---
+// --- PUBG STYLE ROOM INVITE & LIVE VOICE CHAT ---
 let peer = null, conn = null, myRoomId = "", localVoiceStream = null, micActive = false;
 
 function initPeerRoom(autoJoinCode = null) {
@@ -734,7 +762,6 @@ function joinRoom() {
   initPeerRoom(code);
 }
 
-// Auto-Join if friend clicked the WhatsApp Invite Link (?room=TYB-1234)
 const urlParams = new URLSearchParams(window.location.search);
 const autoRoom = urlParams.get('room');
 if(autoRoom) {
