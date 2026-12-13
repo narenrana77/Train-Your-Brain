@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a1410">
+<link rel="manifest" href="manifest.json">
+<title>Train Your Brain - Created by Naren</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; position: fixed;
+    overscroll-behavior: none; touch-action: none;
+    -webkit-user-select: none; user-select: none;
+    background: #1a1410; font-family: 'Georgia', serif;
+  }
+  canvas { display: block; touch-action: none; }
+
+  #turnBadge { position: absolute; top: 12px; left: 12px; background: rgba(15, 12, 10, 0.88); border: 1.5px solid #d4af37; color: #f5d77f; padding: 6px 13px; border-radius: 20px; font-size: 11px; font-weight: bold; display: flex; flex-direction: column; gap: 2px; pointer-events: none; z-index: 20; box-shadow: 0 3px 12px rgba(0,0,0,0.8); }
+  .turn-row { display: flex; align-items: center; gap: 6px; }
+  .creator-tag { font-size: 9px; color: #ffd700; letter-spacing: 1.1px; text-transform: uppercase; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: #fff; box-shadow: 0 0 6px #fff; }
+
+  .top-right-btns { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; z-index: 25; }
+  .fab-btn { width: 37px; height: 37px; border-radius: 50%; background: rgba(15, 12, 10, 0.88); border: 1.5px solid #d4af37; color: #f5d77f; font-size: 15px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,0.8); }
+  .fab-btn.mic-on { background: #00aa44; border-color: #00ff88; color: #fff; box-shadow: 0 0 14px #00ff88; }
+  .fab-btn:active { transform: scale(0.9); }
+
+  #lobbyToast { position: absolute; top: 68px; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg, #111, #2a2010, #111); border: 1.5px solid #00ff88; color: #00ff88; padding: 7px 18px; border-radius: 20px; font-size: 12px; font-weight: bold; z-index: 50; display: none; box-shadow: 0 4px 20px rgba(0,0,0,0.9); text-align: center; pointer-events: none; }
+
+  #sideDrawer { position: absolute; top: 54px; right: 12px; background: rgba(16, 13, 10, 0.97); border: 1.5px solid #d4af37; border-radius: 14px; padding: 12px; width: 242px; color: #fff; z-index: 60; display: none; box-shadow: 0 8px 30px rgba(0,0,0,0.95); max-height: 84vh; overflow-y: auto; }
+  .menu-title { color: #f5d77f; font-size: 13px; font-weight: bold; text-align: center; letter-spacing: 1px; }
+  .menu-sub { color: #ffd700; font-size: 10px; text-align: center; margin-bottom: 7px; border-bottom: 1px solid rgba(212,175,55,0.3); padding-bottom: 4px; }
+  .menu-btn { width: 100%; background: rgba(35, 28, 20, 0.95); color: #f5d77f; border: 1px solid rgba(212,175,55,0.65); padding: 7px 10px; border-radius: 8px; font-weight: bold; font-size: 11.5px; font-family: 'Georgia', serif; cursor: pointer; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
+  .room-box { background: #000; padding: 5px; border-radius: 6px; font-size: 14px; font-weight: bold; color: #00ff88; text-align: center; letter-spacing: 1.5px; border: 1px solid #333; margin: 4px 0; }
+  .inp { width: 92%; padding: 5px; margin: 2px 0 5px 0; border-radius: 6px; border: 1px solid #d4af37; background: #111; color: #f5d77f; font-size: 12px; text-align: center; font-weight: bold; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+</head>
+<body>
+
+<div id="turnBadge">
+  <div class="turn-row"><span class="dot" id="turnDot"></span> <span id="turnText">NAREN's Turn</span></div>
+  <div class="creator-tag">✨ Created by NAREN</div>
+</div>
+
+<div id="lobbyToast">🛡️ Squad Lobby Ready!</div>
+
+<div class="top-right-btns">
+  <button class="fab-btn" id="micBtn" onclick="toggleVoiceMic()" title="PUBG Voice Chat Mic">🎤</button>
+  <button class="fab-btn" onclick="showNextMoveHint()" title="Best Move Hint">💡</button>
+  <button class="fab-btn" onclick="undoLastMove()" title="One Step Undo">↩️</button>
+  <button class="fab-btn" onclick="cycleCameraAngle()" title="Best Camera Angle">🎥</button>
+  <button class="fab-btn" onclick="toggleDrawer()" title="Controls">⚙️</button>
+</div>
+
+<div id="sideDrawer">
+  <div class="menu-title">⚔️ TRAIN YOUR BRAIN</div>
+  <div class="menu-sub">👑 CREATED BY NAREN 👑</div>
+
+  <div style="font-size:10.5px; color:#ccc; text-align:center;">King Par Aapka Naam:</div>
+  <input type="text" id="myNameInput" class="inp" value="NAREN" maxlength="12" oninput="updateMyKingName(this.value)">
+
+  <button class="menu-btn" onclick="resetGame(); toggleDrawer();"><span>🔄 Naya Yudh (Reset)</span><span>Start</span></button>
+  <button class="menu-btn" onclick="showNextMoveHint(); toggleDrawer();"><span>💡 Best Move Hint</span><span>Show</span></button>
+  <button class="menu-btn" onclick="toggleAI()"><span>🤖 Computer AI</span><span id="aiState">ON</span></button>
+  <button class="menu-btn" onclick="cycleDifficulty()"><span>🧠 AI Difficulty</span><span id="diffState" style="color:#00ff88;">MEDIUM</span></button>
+
+  <div style="font-size:10.5px; color:#ffd700; margin-top:4px; text-align:center;">🎙️ PUBG Squad Room & Voice:</div>
+  <div class="room-box" id="myRoomCode">Loading...</div>
+  <button class="menu-btn" onclick="sendPubgInvite()" style="justify-content:center; background:#1b3822; border-color:#00ff88; color:#00ff88;">📲 Invite Friend (WhatsApp)</button>
+
+  <input type="text" id="joinCodeInput" class="inp" placeholder="Enter Friend Code (TYB-1234)" style="text-transform:uppercase;">
+  <button class="menu-btn" onclick="joinRoom()" style="justify-content:center; background:#2a2215;">🔗 Join Squad Room & Voice</button>
+  <div id="netStatus" style="font-size:10.5px; color:#00ff88; text-align:center; margin-bottom:4px;"></div>
+</div>
+
+<audio id="remoteVoiceAudio" autoplay playsinline></audio>
+
+<script>
+window.addEventListener('touchmove', e => { if(e.target.tagName !== 'INPUT') e.preventDefault(); }, { passive: false });
+
+let whitePlayerName = localStorage.getItem('tyb_w_name') || "NAREN";
+let blackPlayerName = "DARK AI";
+let mySide = 'w', isOnlineMatch = false, aiDifficulty = 2;
+document.getElementById('myNameInput').value = whitePlayerName;
+
+function showToast(msg) {
+  const t = document.getElementById('lobbyToast');
+  t.innerText = msg; t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3500);
+}
+
+function createKingNameSprite(playerName, isWhite) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = isWhite ? 'rgba(25, 18, 8, 0.9)' : 'rgba(15, 18, 24, 0.9)';
+  ctx.strokeStyle = isWhite ? '#ffd700' : '#b0c4de'; ctx.lineWidth = 8;
+  ctx.strokeRect(24, 22, 464, 84); ctx.fillRect(24, 22, 464, 84);
+  ctx.font = 'bold 44px Georgia, serif';
+  ctx.fillStyle = isWhite ? '#ffd700' : '#ffffff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('👑 ' + playerName.toUpperCase(), 256, 65);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  sprite.scale.set(1.55, 0.39, 1); sprite.position.set(0, 2.05, 0); sprite.renderOrder = 999;
+  return sprite;
+}
+
+function updateMyKingName(val) {
+  const clean = (val || "NAREN").trim().toUpperCase();
+  if(mySide === 'w') { whitePlayerName = clean; localStorage.setItem('tyb_w_name', clean); }
+  else blackPlayerName = clean;
+  syncBoard();
+  if(conn && conn.open) conn.send({ action: 'name', name: clean });
+}
+
+// --- SOUND EFFECTS ---
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSFX(type) {
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.connect(g); g.connect(audioCtx.destination);
+  if(type === 'slide') {
+    osc.type = 'triangle'; osc.frequency.setValueAtTime(95, now); osc.frequency.linearRampToValueAtTime(65, now + 0.22);
+    g.gain.setValueAtTime(0.25, now); g.gain.linearRampToValueAtTime(0.01, now + 0.22);
+    osc.start(now); osc.stop(now + 0.22);
+  } else if(type === 'hint') {
+    osc.type = 'sine'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.25);
+    g.gain.setValueAtTime(0.2, now); g.gain.linearRampToValueAtTime(0.01, now + 0.25);
+    osc.start(now); osc.stop(now + 0.25);
+  } else if(type === 'shatter') {
+    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(320, now); osc.frequency.exponentialRampToValueAtTime(35, now + 0.5);
+    g.gain.setValueAtTime(0.35, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    osc.start(now); osc.stop(now + 0.5);
+  }
+}
+
+// --- PROCEDURAL TEXTURES ---
+function createBrickTex(c1, rows, cols, repX, repY) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d'); ctx.fillStyle = c1; ctx.fillRect(0,0,512,512);
+  const bh = 512/rows, bw = 512/cols;
+  for(let r=0; r<rows; r++) {
+    const off = (r%2)*(bw/2);
+    for(let col=-1; col<=cols; col++) {
+      const s = 65 + Math.floor(Math.random()*30);
+      ctx.fillStyle = `rgb(${s+16},${s+6},${s-6})`;
+      ctx.fillRect(col*bw+off+3, r*bh+3, bw-6, bh-6);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repX, repY);
+  return t;
+}
+
+function createRunicMarbleBorderTexture() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0b0d12'; ctx.fillRect(0, 0, 1024, 1024);
+  for(let i=0; i<70; i++) {
+    ctx.beginPath(); let x = Math.random()*1024, y = Math.random()*1024; ctx.moveTo(x, y);
+    ctx.strokeStyle = i%3===0 ? 'rgba(212,175,55,0.55)' : 'rgba(180,195,210,0.35)';
+    ctx.lineWidth = i%3===0 ? 2.2 : 1.2;
+    for(let s=0; s<7; s++) { x += (Math.random()-0.5)*90; y += (Math.random()-0.5)*90; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 6; ctx.strokeRect(22, 22, 980, 980);
+  ctx.lineWidth = 4; ctx.strokeRect(110, 110, 804, 804);
+  const runes = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ";
+  ctx.fillStyle = '#d4af37'; ctx.font = 'bold 44px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for(let i=0; i<14; i++) {
+    const pos = 135 + i * 58;
+    ctx.fillText(runes[i%runes.length], pos, 66); ctx.fillText(runes[(i+5)%runes.length], pos, 958);
+    ctx.fillText(runes[i%runes.length], 66, pos); ctx.fillText(runes[(i+5)%runes.length], 958, pos);
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+function createEnvMap() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0,0,0,128);
+  g.addColorStop(0,'#ffe8b0'); g.addColorStop(0.5,'#3a2e24'); g.addColorStop(1,'#1a1410');
+  ctx.fillStyle = g; ctx.fillRect(0,0,256,128);
+  const tex = new THREE.CanvasTexture(c); tex.mapping = THREE.EquirectangularReflectionMapping;
+  return tex;
+}
+
+// --- 3D SCENE & SMART PORTRAIT AUTO-FIT CAMERA ---
+const scene = new THREE.Scene();
+const envMap = createEnvMap();
+scene.environment = envMap;
+scene.background = new THREE.Color(0x1e1814);
+scene.fog = new THREE.Fog(0x1e1814, 26, 55);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+const cameraPresets = [
+  { pos: [0, 9.5, 8.8], target: [0, 0.1, 0.1] },
+  { pos: [0, 13.5, 3.6], target: [0, 0, 0] },
+  { pos: [0, 6.8, 10.4], target: [0, 0.3, 0] }
+];
+let currentCamPreset = 0;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.enablePan = false;
+controls.maxPolarAngle = Math.PI / 2 - 0.08;
+controls.minDistance = 6.5;
+controls.maxDistance = 17.5;
+
+function getPortraitMultiplier() {
+  const aspect = window.innerWidth / window.innerHeight;
+  return aspect < 0.85 ? Math.min(1.55, 0.88 / aspect) : 1.0;
+}
+function applyCameraPreset(idx) {
+  const side = (mySide === 'b') ? -1 : 1;
+  const mult = getPortraitMultiplier();
+  const p = cameraPresets[idx];
+  camera.position.set(p.pos[0], p.pos[1] * mult, p.pos[2] * mult * side);
+  controls.target.set(p.target[0], p.target[1], p.target[2]);
+  controls.update();
+}
+function cycleCameraAngle() {
+  currentCamPreset = (currentCamPreset + 1) % cameraPresets.length;
+  applyCameraPreset(currentCamPreset);
+}
+
+scene.add(new THREE.AmbientLight(0xffeacc, 0.7));
+const mainLight = new THREE.DirectionalLight(0xfff2d6, 1.5);
+mainLight.position.set(6, 16, 8); mainLight.castShadow = true;
+mainLight.shadow.mapSize.width = 1024; mainLight.shadow.mapSize.height = 1024;
+scene.add(mainLight);
+const backLight = new THREE.DirectionalLight(0xffd2a0, 0.75);
+backLight.position.set(-7, 11, -9); scene.add(backLight);
+
+// Castle Floor, Far Walls & Far Pillars
+const castleFloor = new THREE.Mesh(new THREE.PlaneGeometry(55, 55), new THREE.MeshStandardMaterial({
+  map: createBrickTex('#251e18', 8, 4, 9, 9), roughness: 0.35, metalness: 0.15, envMap
+}));
+castleFloor.rotation.x = -Math.PI / 2; castleFloor.position.y = -1.1; castleFloor.receiveShadow = true; scene.add(castleFloor);
+
+const wallMat = new THREE.MeshStandardMaterial({ map: createBrickTex('#5c4d3c', 10, 5, 4, 2), roughness: 0.85 });
+[[0,6.9,-21,46,16,1],[0,6.9,21,46,16,1],[-22,6.9,0,1,16,42],[22,6.9,0,1,16,42]].forEach(([x,y,z,w,h,d]) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), wallMat); m.position.set(x,y,z); scene.add(m);
+});
+const pillarMat = new THREE.MeshStandardMaterial({ color: 0xb89f82, roughness: 0.75 });
+[[-9.5,-18.5],[9.5,-18.5],[-19,-9.5],[19,-9.5],[-9.5,18.5],[9.5,18.5],[-19,9.5],[19,9.5]].forEach(([px,pz]) => {
+  const s = new THREE.Mesh(new THREE.CylinderGeometry(0.92,1.05,14,14), pillarMat);
+  s.position.set(px, 6.0, pz); scene.add(s);
+});
+
+const runicMat = new THREE.MeshStandardMaterial({ map: createRunicMarbleBorderTexture(), roughness: 0.15, metalness: 0.35, envMap });
+const tableTop = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.45, 10.6), runicMat);
+tableTop.position.y = -0.25; tableTop.receiveShadow = true; scene.add(tableTop);
+const tablePed = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.65, 8.2), runicMat);
+tablePed.position.y = -0.78; scene.add(tablePed);
+
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.95, roughness: 0.15, envMap, envMapIntensity: 1.4 });
+scene.add(new THREE.Mesh(new THREE.BoxGeometry(8.32, 0.12, 8.32), goldMat));
+
+const tiles = [], tileGroup = new THREE.Group(); scene.add(tileGroup);
+for(let r=0; r<8; r++) {
+  tiles[r] = [];
+  for(let c=0; c<8; c++) {
+    const isLight = (r + c) % 2 === 0;
+    const tMat = new THREE.MeshStandardMaterial({ color: isLight ? 0xf2eee4 : 0x16191e, roughness: 0.18, metalness: 0.15, envMap });
+    const tMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 1), tMat);
+    tMesh.position.set(c - 3.5, 0.04, r - 3.5); tMesh.receiveShadow = true;
+    tMesh.userData = { r, c, baseColor: tMat.color.getHex() };
+    tileGroup.add(tMesh); tiles[r][c] = tMesh;
+  }
+}
+
+// --- CLASSIC ROYAL ARMORED STATUES + KING NAMEPLATE ---
+const whiteArmorMat = new THREE.MeshStandardMaterial({ color: 0xf4f0e6, roughness: 0.2, metalness: 0.25, envMap });
+const blackArmorMat = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.2, metalness: 0.65, envMap });
+
+function createLathedBody(profile, mat) {
+  return new THREE.Mesh(new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 24), mat);
+}
+function addGoldRing(group, radius, y, thickness = 0.025) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, thickness, 8, 24), goldMat);
+  ring.rotation.x = Math.PI / 2; ring.position.y = y; group.add(ring);
+}
+
+function createClassicWizardStatue(type, color) {
+  const mainMat = color === 'w' ? whiteArmorMat : blackArmorMat;
+  const g = new THREE.Group();
+  addGoldRing(g, 0.38, 0.03, 0.028); addGoldRing(g, 0.32, 0.13, 0.02);
+
+  if(type === 'p') {
+    g.add(createLathedBody([[0.37,0],[0.35,0.11],[0.25,0.17],[0.21,0.44],[0.25,0.52],[0.15,0.58],[0.18,0.68],[0.13,0.78],[0,0.84]], mainMat));
+    addGoldRing(g, 0.24, 0.52, 0.02);
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 0.05), mainMat); shield.position.set(0, 0.38, 0.2); g.add(shield);
+    const vT = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.4, 0.06), goldMat); vT.position.set(0, 0.38, 0.2); g.add(vT);
+    const hT = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.045, 0.06), goldMat); hT.position.set(0, 0.41, 0.2); g.add(hT);
+  } else if(type === 'r') {
+    g.add(createLathedBody([[0.4,0],[0.38,0.14],[0.3,0.22],[0.26,0.74],[0.34,0.82],[0.34,1.06],[0.25,1.06],[0.25,0.94],[0,0.94]], mainMat));
+    addGoldRing(g, 0.34, 0.82, 0.028);
+    for(let i=0; i<6; i++) {
+      const a = (i/6)*Math.PI*2, m = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.14,0.1), goldMat);
+      m.position.set(Math.cos(a)*0.29, 1.1, Math.sin(a)*0.29); g.add(m);
+    }
+  } else if(type === 'n') {
+    g.add(createLathedBody([[0.4,0],[0.37,0.14],[0.28,0.22],[0.25,0.5],[0.3,0.56],[0,0.58]], mainMat));
+    addGoldRing(g, 0.29, 0.55, 0.025);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.5, 14), mainMat);
+    neck.position.set(0, 0.78, 0.04); neck.rotation.x = 0.32; g.add(neck);
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.44, 14), mainMat);
+    head.rotation.x = Math.PI * 0.62; head.position.set(0, 1.0, 0.22); g.add(head);
+    const mane = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.13), goldMat);
+    mane.position.set(0, 0.82, -0.1); mane.rotation.x = 0.3; g.add(mane);
+  } else if(type === 'b') {
+    g.add(createLathedBody([[0.4,0],[0.37,0.14],[0.3,0.22],[0.23,0.72],[0.28,0.78],[0.17,0.86],[0.2,1.04],[0.11,1.22],[0,1.32]], mainMat));
+    addGoldRing(g, 0.28, 0.78, 0.025);
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.3, 8), goldMat);
+    staff.position.set(0.25, 0.7, 0.12); g.add(staff);
+  } else if(type === 'q') {
+    g.add(createLathedBody([[0.42,0],[0.39,0.14],[0.32,0.24],[0.24,0.82],[0.31,0.9],[0.18,0.98],[0.21,1.16],[0.15,1.28],[0,1.34]], mainMat));
+    addGoldRing(g, 0.31, 0.9, 0.028); addGoldRing(g, 0.21, 1.16, 0.022);
+    for(let i=0; i<8; i++) {
+      const a = (i/8)*Math.PI*2, sp = new THREE.Mesh(new THREE.ConeGeometry(0.035,0.24,6), goldMat);
+      sp.position.set(Math.cos(a)*0.15, 1.38, Math.sin(a)*0.15); g.add(sp);
+    }
+  } else if(type === 'k') {
+    g.add(createLathedBody([[0.44,0],[0.41,0.16],[0.34,0.26],[0.27,0.88],[0.35,0.96],[0.2,1.06],[0.24,1.24],[0.19,1.38],[0,1.44]], mainMat));
+    addGoldRing(g, 0.35, 0.96, 0.03);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), goldMat); dome.position.y = 1.38; g.add(dome);
+    const cV = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.24, 0.055), goldMat); cV.position.y = 1.65; g.add(cV);
+    const cH = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.055, 0.055), goldMat); cH.position.y = 1.67; g.add(cH);
+    const pName = color === 'w' ? whitePlayerName : blackPlayerName;
+    g.add(createKingNameSprite(pName, color === 'w'));
+  }
+
+  if(color === 'w') g.rotation.y = Math.PI;
+  g.traverse(o => { if(o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.mainMat = mainMat;
+  return g;
+}
+
+// --- CHESS ENGINE, STRICT TURN LOCK, AI DIFFICULTY & HINT ---
+const chess = new Chess();
+const savedFEN = localStorage.getItem('tyb_saved_fen');
+if(savedFEN) chess.load(savedFEN);
+
+const pieceMeshes = {};
+let selectedSquare = null, validMoves = [], vsAI = true, isAnimating = false, turnLocked = false, debrisList = [], hintMesh = null;
+
+applyCameraPreset(0);
+
+const squareToRC = sq => ({ r: 8 - parseInt(sq[1]), c: sq.charCodeAt(0) - 97 });
+const rcToSquare = (r, c) => String.fromCharCode(97 + c) + (8 - r);
+function saveGameProgress() { localStorage.setItem('tyb_saved_fen', chess.fen()); }
+function clearHintVisual() { if(hintMesh) { scene.remove(hintMesh); hintMesh = null; } }
+
+function syncBoard() {
+  clearHintVisual();
+  Object.values(pieceMeshes).forEach(m => scene.remove(m));
+  for(let k in pieceMeshes) delete pieceMeshes[k];
+  const board = chess.board();
+  for(let r=0; r<8; r++) {
+    for(let c=0; c<8; c++) {
+      const p = board[r][c];
+      if(p) {
+        const sq = rcToSquare(r, c);
+        const mesh = createClassicWizardStatue(p.type, p.color);
+        mesh.position.set(c - 3.5, 0.09, r - 3.5);
+        scene.add(mesh); pieceMeshes[sq] = mesh;
+      }
+    }
+  }
+  updateTurnUI();
+}
+
+function clearHighlights() {
+  clearHintVisual();
+  for(let r=0; r<8; r++) for(let c=0; c<8; c++) tiles[r][c].material.color.setHex(tiles[r][c].userData.baseColor);
+}
+
+function undoLastMove() {
+  if(isAnimating || turnLocked) return;
+  const undone = chess.undo();
+  if(!undone) return;
+  if(vsAI && undone.color === 'b') chess.undo();
+  saveGameProgress();
+  selectedSquare = null; validMoves = [];
+  clearHighlights(); syncBoard(); playSFX('slide');
+  if(conn && conn.open) conn.send({ action: 'undo' });
+}
+
+function shatterPiece(x, z, mat) {
+  for(let i=0; i<30; i++) {
+    const frag = new THREE.Mesh(new THREE.DodecahedronGeometry(0.06 + Math.random()*0.06, 0), i%3===0 ? goldMat : mat);
+    frag.position.set(x + (Math.random()-0.5)*0.3, 0.3 + Math.random()*0.8, z + (Math.random()-0.5)*0.3);
+    frag.userData = { vx: (Math.random()-0.5)*0.22, vy: 0.08 + Math.random()*0.18, vz: (Math.random()-0.5)*0.22, rx: 0.2, rz: 0.2, life: 70 };
+    scene.add(frag); debrisList.push(frag);
+  }
+}
+
+const pieceWeights = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+function evaluateBoard(boardColor) {
+  let score = 0; const board = chess.board();
+  for(let r=0; r<8; r++) {
+    for(let c=0; c<8; c++) {
+      const p = board[r][c];
+      if(p) {
+        const centerBonus = (3.5 - Math.abs(3.5 - r)) * 8 + (3.5 - Math.abs(3.5 - c)) * 8;
+        const val = pieceWeights[p.type] + centerBonus;
+        score += (p.color === boardColor) ? val : -val;
+      }
+    }
+  }
+  return score;
+}
+
+function findBestMove(level) {
+  const moves = chess.moves({ verbose: true });
+  if(!moves.length) return null;
+  if(level === 1) {
+    moves.sort(() => Math.random() - 0.5);
+    const cap = moves.find(m => m.captured);
+    return (cap && Math.random() > 0.5) ? cap : moves[0];
+  }
+  const turnColor = chess.turn();
+  if(level === 2) {
+    let best = moves[0], bestSc = -999999;
+    moves.forEach(m => {
+      chess.move(m); const sc = evaluateBoard(turnColor) + Math.random()*15; chess.undo();
+      if(sc > bestSc) { bestSc = sc; best = m; }
+    });
+    return best;
+  }
+  let best = moves[0], bestSc = -999999;
+  moves.forEach(m => {
+    chess.move(m);
+    let worstReply = 999999;
+    const replies = chess.moves({ verbose: true });
+    if(!replies.length) worstReply = chess.in_checkmate() ? 999999 : 0;
+    else {
+      replies.forEach(rep => {
+        chess.move(rep); const sc = evaluateBoard(turnColor); chess.undo();
+        if(sc < worstReply) worstReply = sc;
+      });
+    }
+    chess.undo();
+    if(worstReply + Math.random()*5 > bestSc) { bestSc = worstReply; best = m; }
+  });
+  return best;
+}
+
+function showNextMoveHint() {
+  if(isAnimating || turnLocked || chess.game_over()) return;
+  if(vsAI && chess.turn() === 'b') return;
+  if(isOnlineMatch && chess.turn() !== mySide) return;
+
+  clearHighlights();
+  const best = findBestMove(3);
+  if(!best) return;
+  playSFX('hint');
+  const { r: fr, c: fc } = squareToRC(best.from);
+  const { r: tr, c: tc } = squareToRC(best.to);
+  tiles[fr][fc].material.color.setHex(0x00e5ff);
+  tiles[tr][tc].material.color.setHex(0x00ff88);
+  selectedSquare = best.from;
+  validMoves = chess.moves({ square: best.from, verbose: true });
+
+  const curve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(fc - 3.5, 0.4, fr - 3.5),
+    new THREE.Vector3((fc+tc)/2 - 3.5, 1.8, (fr+tr)/2 - 3.5),
+    new THREE.Vector3(tc - 3.5, 0.3, tr - 3.5)
+  );
+  hintMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.055, 8, false), new THREE.MeshBasicMaterial({ color: 0x00ffcc }));
+  scene.add(hintMesh);
+}
+
+function executeMove(fromSq, toSq, isRemote = false) {
+  if(isAnimating) return;
+  const moveObj = chess.move({ from: fromSq, to: toSq, promotion: 'q' });
+  if(!moveObj) return;
+
+  isAnimating = true;
+  if(vsAI && moveObj.color === 'w') turnLocked = true;
+  if(isOnlineMatch && moveObj.color === mySide) turnLocked = true;
+  if(isRemote) turnLocked = false;
+
+  saveGameProgress();
+  clearHighlights(); selectedSquare = null; validMoves = [];
+
+  const movingMesh = pieceMeshes[fromSq], targetMesh = pieceMeshes[toSq];
+  const { r: tr, c: tc } = squareToRC(toSq);
+  const startX = movingMesh.position.x, startZ = movingMesh.position.z;
+  const targetX = tc - 3.5, targetZ = tr - 3.5;
+
+  const isCapture = !!targetMesh;
+  playSFX('slide');
+  let step = 0, totalSteps = isCapture ? 26 : 18;
+
+  function animateSlide() {
+    step++;
+    const t = step / totalSteps;
+    const ease = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+    movingMesh.position.x = startX + (targetX - startX) * ease;
+    movingMesh.position.z = startZ + (targetZ - startZ) * ease;
+
+    if(isCapture && step === totalSteps - 3) {
+      playSFX('shatter');
+      shatterPiece(targetX, targetZ, targetMesh.userData.mainMat);
+      scene.remove(targetMesh);
+    }
+
+    if(step < totalSteps) {
+      requestAnimationFrame(animateSlide);
+    } else {
+      movingMesh.position.set(targetX, 0.09, targetZ);
+      delete pieceMeshes[fromSq]; pieceMeshes[toSq] = movingMesh;
+      if(moveObj.promotion) syncBoard();
+      updateTurnUI();
+      isAnimating = false;
+
+      if(vsAI && chess.turn() === 'b' && !chess.game_over()) {
+        turnLocked = true;
+        setTimeout(makeAIMove, 450);
+      } else if(!isOnlineMatch) {
+        turnLocked = false;
+      }
+    }
+  }
+  animateSlide();
+  if(!isRemote && conn && conn.open) conn.send({ from: fromSq, to: toSq });
+}
+
+function makeAIMove() {
+  if(chess.game_over() || isAnimating) { turnLocked = false; return; }
+  const move = findBestMove(aiDifficulty);
+  turnLocked = false;
+  if(move) executeMove(move.from, move.to);
+}
+
+function updateTurnUI() {
+  const txt = document.getElementById('turnText');
+  const dot = document.getElementById('turnDot');
+  if(chess.game_over()) { txt.innerText = "🏆 Checkmate!"; return; }
+  if(chess.turn() === 'w') {
+    txt.innerText = whitePlayerName + "'s Turn";
+    dot.style.background = "#ffffff";
+  } else {
+    txt.innerText = (vsAI ? "DARK AI Thinking..." : blackPlayerName + "'s Turn");
+    dot.style.background = "#444444";
+  }
+}
+
+const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+window.addEventListener('pointerdown', (e) => {
+  if(e.target.tagName !== 'CANVAS' || isAnimating || turnLocked) return;
+  document.getElementById('sideDrawer').style.display = 'none';
+  if(vsAI && chess.turn() !== 'w') return;
+  if(isOnlineMatch && chess.turn() !== mySide) return;
+
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+
+  const hits = raycaster.intersectObjects(tileGroup.children);
+  if(hits.length > 0) {
+    const { r, c } = hits[0].object.userData;
+    const sq = rcToSquare(r, c);
+    const move = validMoves.find(m => m.to === sq);
+    if(selectedSquare && move) {
+      executeMove(selectedSquare, sq); validMoves = []; return;
+    }
+    clearHighlights();
+    const piece = chess.get(sq);
+    if(piece && piece.color === chess.turn()) {
+      selectedSquare = sq;
+      tiles[r][c].material.color.setHex(0xd4af37);
+      validMoves = chess.moves({ square: sq, verbose: true });
+      validMoves.forEach(m => {
+        const { r: mr, c: mc } = squareToRC(m.to);
+        tiles[mr][mc].material.color.setHex(m.captured ? 0xcc2200 : 0x22aa44);
+      });
+    } else { selectedSquare = null; validMoves = []; }
+  }
+});
+
+// --- PUBG STYLE ROOM INVITE (WITH 1-CLICK AUTO-JOIN LINK) & LIVE VOICE CHAT ---
+let peer = null, conn = null, myRoomId = "", localVoiceStream = null, micActive = false;
+
+function initPeerRoom(autoJoinCode = null) {
+  if(peer) {
+    if(autoJoinCode) connectToFriendCode(autoJoinCode);
+    return;
+  }
+  myRoomId = "TYB-" + Math.floor(1000 + Math.random() * 9000);
+  peer = new Peer(myRoomId);
+  peer.on('open', id => {
+    document.getElementById('myRoomCode').innerText = id;
+    if(autoJoinCode) connectToFriendCode(autoJoinCode);
+  });
+
+  peer.on('connection', c => {
+    conn = c; vsAI = false; isOnlineMatch = true; mySide = 'w'; turnLocked = (chess.turn() !== 'w');
+    document.getElementById('aiState').innerText = 'OFF';
+    setupConn();
+    showToast("🛡️ Friend Joined Squad Lobby! Tap 🎤 for Voice!");
+    document.getElementById('netStatus').innerText = "✅ Squad Connected!";
+    setTimeout(() => conn.send({ action: 'name', name: whitePlayerName }), 300);
+  });
+
+  peer.on('call', call => {
+    if(localVoiceStream) {
+      call.answer(localVoiceStream);
+    } else {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+        localVoiceStream = stream; micActive = true;
+        document.getElementById('micBtn').classList.add('mic-on');
+        call.answer(stream);
+      }).catch(() => call.answer());
+    }
+    call.on('stream', remStream => {
+      document.getElementById('remoteVoiceAudio').srcObject = remStream;
+      showToast("🎙️ Live Voice Chat Active!");
+    });
+  });
+}
+
+async function toggleVoiceMic() {
+  initPeerRoom();
+  const btn = document.getElementById('micBtn');
+  if(!localVoiceStream) {
+    try {
+      localVoiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micActive = true;
+      btn.classList.add('mic-on');
+      showToast("🎙️ Mic ON! Voice Active");
+      if(conn && conn.peer) {
+        const call = peer.call(conn.peer, localVoiceStream);
+        call.on('stream', remStream => {
+          document.getElementById('remoteVoiceAudio').srcObject = remStream;
+        });
+      }
+    } catch(err) {
+      showToast("⚠️ Allow Microphone permission for Voice Chat!");
+    }
+  } else {
+    micActive = !micActive;
+    localVoiceStream.getAudioTracks().forEach(t => t.enabled = micActive);
+    btn.classList.toggle('mic-on', micActive);
+    showToast(micActive ? "🎙️ Mic Unmuted" : "🔇 Mic Muted");
+  }
+}
+
+function sendPubgInvite() {
+  initPeerRoom();
+  const code = document.getElementById('myRoomCode').innerText;
+  const baseUrl = window.location.origin + window.location.pathname;
+  const inviteLink = `${baseUrl}?room=${code}`;
+  const msg = `⚔️ *PUBG-Style 3D Chess Invite!* ⚔️\n👑 *${whitePlayerName}* invited you to *Train Your Brain* 3D Battle Chess (with Live Voice Chat 🎙️)!\n\n🔑 *Room Code:* ${code}\n👉 *1-Click Auto-Join Link:* ${inviteLink}`;
+  if(navigator.share) {
+    navigator.share({ title: 'Train Your Brain Invite', text: msg, url: inviteLink }).catch(()=>{});
+  } else {
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+  }
+}
+
+function toggleDrawer() {
+  const d = document.getElementById('sideDrawer');
+  const isOpen = d.style.display === 'block';
+  d.style.display = isOpen ? 'none' : 'block';
+  if(!isOpen) initPeerRoom();
+}
+
+function setupConn() {
+  conn.on('data', d => {
+    if(d.action === 'undo') { chess.undo(); saveGameProgress(); clearHighlights(); syncBoard(); }
+    else if(d.action === 'name') {
+      if(mySide === 'w') blackPlayerName = d.name; else whitePlayerName = d.name;
+      syncBoard(); showToast(`👑 ${d.name} Joined Lobby!`);
+    }
+    else if(d.from && d.to) executeMove(d.from, d.to, true);
+  });
+}
+
+function resetGame() {
+  if(isAnimating) return;
+  chess.reset(); turnLocked = false; saveGameProgress(); clearHighlights(); syncBoard();
+}
+
+function toggleAI() {
+  vsAI = !vsAI; isOnlineMatch = false; turnLocked = false;
+  blackPlayerName = vsAI ? "DARK AI" : "PLAYER 2";
+  document.getElementById('aiState').innerText = vsAI ? 'ON' : 'OFF';
+  syncBoard();
+  if(vsAI && chess.turn() === 'b') makeAIMove();
+}
+
+function cycleDifficulty() {
+  aiDifficulty = (aiDifficulty % 3) + 1;
+  const names = { 1: "EASY", 2: "MEDIUM", 3: "HARD" };
+  const cols = { 1: "#00e5ff", 2: "#00ff88", 3: "#ff4422" };
+  const el = document.getElementById('diffState');
+  el.innerText = names[aiDifficulty]; el.style.color = cols[aiDifficulty];
+}
+
+function connectToFriendCode(code) {
+  conn = peer.connect(code);
+  conn.on('open', () => {
+    vsAI = false; isOnlineMatch = true; mySide = 'b';
+    turnLocked = (chess.turn() !== 'b');
+    const entered = document.getElementById('myNameInput').value.trim().toUpperCase();
+    blackPlayerName = (entered && entered !== "NAREN") ? entered : "SQUAD MATE";
+    document.getElementById('aiState').innerText = 'OFF';
+    setupConn();
+    conn.send({ action: 'name', name: blackPlayerName });
+    document.getElementById('netStatus').innerText = "✅ Joined Squad as " + blackPlayerName;
+    showToast("🛡️ Joined Lobby! Tap 🎤 for Live Voice!");
+    syncBoard(); applyCameraPreset(currentCamPreset);
+  });
+}
+
+function joinRoom() {
+  const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+  if(!code) return;
+  initPeerRoom(code);
+}
+
+// Auto-Join if friend clicked the WhatsApp Invite Link (?room=TYB-1234)
+const urlParams = new URLSearchParams(window.location.search);
+const autoRoom = urlParams.get('room');
+if(autoRoom) {
+  document.getElementById('joinCodeInput').value = autoRoom;
+  setTimeout(() => initPeerRoom(autoRoom.toUpperCase()), 800);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  applyCameraPreset(currentCamPreset);
+});
+
+syncBoard();
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  for(let i = debrisList.length - 1; i >= 0; i--) {
+    const f = debrisList[i];
+    f.position.x += f.userData.vx; f.position.y += f.userData.vy; f.position.z += f.userData.vz;
+    f.userData.vy -= 0.012;
+    if(f.position.y < 0.12) { f.position.y = 0.12; f.userData.vy *= -0.4; f.userData.vx *= 0.7; f.userData.vz *= 0.7; }
+    f.rotation.x += f.userData.rx; f.rotation.z += f.userData.rz;
+    f.userData.life--;
+    if(f.userData.life <= 0) { scene.remove(f); debrisList.splice(i, 1); }
+  }
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
